@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <link rel="icon" type="image/jpeg" href="sucute.jpg" />
+    <link rel="apple-touch-icon" href="sucute.jpg" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yêu Su nhấttt</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ===== SỬA Ở ĐÂY / EDIT HERE ===== */
+      :root {
+        --message: "Sóc yêu Su nhất thế giớiii";
+        --bg: #ebf6ff;
+        --ink: #2d4f6c;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        color: var(--ink);
+        text-align: center;
+      }
+      .bg-heart {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .bg-heart svg {
+        width: min(85vw, 85vh);
+        height: min(85vw, 85vh);
+        opacity: 0.45;
+      }
+      h1 {
+        font:
+          700 clamp(2.8rem, 11vw, 4.5rem)/1.3 "Dancing Script",
+          cursive;
+        font-weight: 700;
+        padding: 0 1rem;
+        position: relative;
+        z-index: 10;
+        pointer-events: none;
+        text-shadow: 0 2px 14px rgba(255, 255, 255, 0.85);
+      }
+      h1::after {
+        content: var(--message);
+      }
+      .h {
+        position: fixed;
+        left: 0;
+        top: 0;
+        line-height: 1;
+        display: inline-block;
+        user-select: none;
+        transform-origin: center center;
+        pointer-events: none;
+        will-change: transform;
+        z-index: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg-heart" aria-hidden="true">
+      <svg viewBox="0 0 100 100">
+        <path
+          d="M50 88 C20 66 4 47 4 28 C4 14 15 4 29 4 C38 4 46 9 50 17 C54 9 62 4 71 4 C85 4 96 14 96 28 C96 47 80 66 50 88 Z"
+          fill="#b8e0ff"
+        />
+      </svg>
+    </div>
+    <h1></h1>
+    <script>
+      const G = 750,
+        MAX = 70,
+        hearts = [];
+      const rand = (a, b) => a + Math.random() * (b - a);
+      const rem =
+        parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+      // 4-circle compound hitbox matching the heart silhouette
+      const LOCAL_CIRCLES = [
+        { ox: -0.21, oy: -0.14, r: 0.24 }, // left lobe
+        { ox: 0.21, oy: -0.14, r: 0.24 }, // right lobe
+        { ox: 0.0, oy: 0.13, r: 0.21 }, // lower middle
+        { ox: 0.0, oy: 0.34, r: 0.09 }, // pointed tip
+      ];
+
+      function getWorldCircles(h) {
+        const cos = Math.cos(h.a),
+          sin = Math.sin(h.a);
+        return LOCAL_CIRCLES.map((c) => {
+          const lx = c.ox * h.s,
+            ly = c.oy * h.s;
+          return {
+            x: h.x + lx * cos - ly * sin,
+            y: h.y + lx * sin + ly * cos,
+            rx: lx * cos - ly * sin,
+            ry: lx * sin + ly * cos,
+            r: c.r * h.s,
+          };
+        });
+      }
+
+      function drop(h) {
+        h.x = rand(h.s * 0.5, innerWidth - h.s * 0.5);
+        h.y = -rand(h.s * 0.6, h.s * 1.4);
+        h.vx = rand(-50, 50);
+        h.vy = rand(0, 80);
+        h.a = rand(-0.6, 0.6);
+        h.va = rand(-1.8, 1.8);
+        h.age = 0;
+        h.still = 0;
+        h.asleep = false;
+      }
+
+      function add() {
+        const el = document.createElement("div");
+        const s = rand(7, 16) * rem; // 7rem to 16rem
+        el.className = "h";
+        el.textContent = "🩵";
+        el.style.fontSize = s + "px";
+        document.body.append(el);
+        const h = {
+          el,
+          s,
+          w: el.offsetWidth,
+          t: el.offsetHeight,
+          invM: 1 / (s * s),
+          invI: 1 / (0.18 * s * s * s * s),
+          still: 0,
+          asleep: false,
+        };
+        drop(h);
+        hearts.push(h);
+      }
+
+      function resolveCirclePair(a, ca, b, cb, applyImpulse) {
+        if (a.asleep && b.asleep) return;
+
+        const dx = cb.x - ca.x,
+          dy = cb.y - ca.y,
+          d = Math.hypot(dx, dy) || 0.001,
+          over = ca.r + cb.r - d;
+        if (over <= 0) return;
+
+        const nx = dx / d,
+          ny = dy / d;
+
+        const vax = a.vx - a.va * ca.ry,
+          vay = a.vy + a.va * ca.rx;
+        const vbx = b.vx - b.va * cb.ry,
+          vby = b.vy + b.va * cb.rx;
+
+        const rvx = vbx - vax,
+          rvy = vby - vay;
+        const velAlongNormal = rvx * nx + rvy * ny;
+
+        // Wake a sleeping heart only on a meaningful impact
+        if (Math.abs(velAlongNormal) > 95) {
+          a.asleep = false;
+          a.still = 0;
+          b.asleep = false;
+          b.still = 0;
+        }
+
+        const invMA = a.asleep ? 0 : a.invM;
+        const invMB = b.asleep ? 0 : b.invM;
+        const invIA = a.asleep ? 0 : a.invI;
+        const invIB = b.asleep ? 0 : b.invI;
+        const totalInvM = invMA + invMB;
+        if (totalInvM === 0) return;
+
+        // Slop + gentle positional correction
+        const slop = 1.5;
+        const percent = 0.4;
+        const corr = Math.max(over - slop, 0) * percent;
+        if (corr > 0) {
+          a.x -= (nx * corr * invMA) / totalInvM;
+          a.y -= (ny * corr * invMA) / totalInvM;
+          b.x += (nx * corr * invMB) / totalInvM;
+          b.y += (ny * corr * invMB) / totalInvM;
+        }
+
+        if (!applyImpulse || velAlongNormal > 0) return;
+
+        const rACrossN = ca.rx * ny - ca.ry * nx;
+        const rBCrossN = cb.rx * ny - cb.ry * nx;
+        const denom =
+          totalInvM + rACrossN * rACrossN * invIA + rBCrossN * rBCrossN * invIB;
+
+        const e = Math.abs(velAlongNormal) < 100 ? 0 : 0.22;
+        const j = (-(1 + e) * velAlongNormal) / denom;
+
+        const ix = j * nx,
+          iy = j * ny;
+        a.vx -= ix * invMA;
+        a.vy -= iy * invMA;
+        a.va -= (ca.rx * iy - ca.ry * ix) * invIA;
+
+        b.vx += ix * invMB;
+        b.vy += iy * invMB;
+        b.va += (cb.rx * iy - cb.ry * ix) * invIB;
+
+        // Friction damping between touching hearts
+        const tx = -ny,
+          ty = nx;
+        const vTan = rvx * tx + rvy * ty;
+        const jt = (-vTan * 0.25) / denom;
+        a.vx -= jt * tx * invMA;
+        a.vy -= jt * ty * invMA;
+        b.vx += jt * tx * invMB;
+        b.vy += jt * ty * invMB;
+      }
+
+      function resolveWalls(h, circles, applyImpulse) {
+        if (h.asleep) return;
+        for (const c of circles) {
+          if (c.y + c.r > innerHeight) {
+            h.y -= c.y + c.r - innerHeight;
+            if (applyImpulse) {
+              const vy = h.vy + h.va * c.rx;
+              if (vy > 0) {
+                const denom = h.invM + c.rx * c.rx * h.invI;
+                const e = vy < 100 ? 0 : 0.2;
+                const j = (-(1 + e) * vy) / denom;
+                h.vy += j * h.invM;
+                h.va += c.rx * j * h.invI;
+                h.vx *= 0.85;
+                h.va *= 0.82;
+              }
+            }
+          }
+          if (c.x - c.r < 0) {
+            h.x += c.r - c.x;
+            if (applyImpulse) {
+              const vx = h.vx - h.va * c.ry;
+              if (vx < 0) {
+                h.vx = Math.abs(vx) < 60 ? 0 : -vx * 0.3;
+                h.va *= 0.85;
+              }
+            }
+          }
+          if (c.x + c.r > innerWidth) {
+            h.x -= c.x + c.r - innerWidth;
+            if (applyImpulse) {
+              const vx = h.vx - h.va * c.ry;
+              if (vx > 0) {
+                h.vx = Math.abs(vx) < 60 ? 0 : -vx * 0.3;
+                h.va *= 0.85;
+              }
+            }
+          }
+        }
+      }
+
+      let last,
+        wait = 0;
+
+      function tick(now) {
+        const dt = Math.min((now - (last ?? now)) / 1000, 1 / 30);
+        last = now;
+        wait -= dt;
+        if (wait <= 0) {
+          wait = 0.2;
+          if (hearts.length < MAX) add();
+          else drop(hearts.reduce((a, b) => (a.age > b.age ? a : b)));
+        }
+
+        for (const h of hearts) {
+          h.age += dt;
+          if (h.asleep) continue;
+
+          h.vy += G * dt;
+          h.vx *= 0.985;
+          h.va *= 0.96;
+          h.x += h.vx * dt;
+          h.y += h.vy * dt;
+          h.a += h.va * dt;
+        }
+
+        for (let pass = 0; pass < 3; pass++) {
+          const applyImpulse = pass === 0;
+          const allCircles = hearts.map(getWorldCircles);
+          for (let i = 0; i < hearts.length; i++) {
+            for (let j = i + 1; j < hearts.length; j++) {
+              const hi = hearts[i],
+                hj = hearts[j];
+              if (hi.asleep && hj.asleep) continue;
+              if (Math.hypot(hj.x - hi.x, hj.y - hi.y) > (hi.s + hj.s) * 0.6)
+                continue;
+              for (const ci of allCircles[i]) {
+                for (const cj of allCircles[j]) {
+                  resolveCirclePair(hi, ci, hj, cj, applyImpulse);
+                }
+              }
+            }
+            resolveWalls(hearts[i], allCircles[i], applyImpulse);
+          }
+        }
+
+        // Put settled hearts to sleep so they stop moving completely
+        for (const h of hearts) {
+          if (h.asleep) continue;
+          const speed = Math.hypot(h.vx, h.vy);
+          if (speed < 28 && Math.abs(h.va) < 0.18 && h.age > 0.6) {
+            h.still += dt;
+            if (h.still > 0.35) {
+              h.asleep = true;
+              h.vx = 0;
+              h.vy = 0;
+              h.va = 0;
+            }
+          } else {
+            h.still = 0;
+          }
+        }
+
+        for (const h of hearts) {
+          h.el.style.transform = `translate(${h.x - h.w / 2}px, ${h.y - h.t / 2}px) rotate(${h.a}rad)`;
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+
+      // Round favicon from sucute.jpg
+      (function makeRoundedFavicon() {
+        const img = new Image();
+        img.src = "sucute.jpg";
+        img.onload = () => {
+          const size = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+
+          const min = Math.min(img.width, img.height);
+          const sx = (img.width - min) / 2;
+          const sy = (img.height - min) / 2;
+
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.clip();
+
+          ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
+
+          let link = document.querySelector('link[rel="icon"]');
+          if (!link) {
+            link = document.createElement("link");
+            link.rel = "icon";
+            document.head.appendChild(link);
+          }
+          link.type = "image/png";
+          link.href = canvas.toDataURL("image/png");
+        };
+      })();
+    </script>
+  </body>
+</html>
