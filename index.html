@@ -19,7 +19,7 @@
       :root {
         --title: "Sóc xin lỗi Su nhiều";
         --line1: "Sóc xin lỗi Su,";
-        --line2: "Sóc thấy Sóc đã sai từ hôm qua khi đuổi Su đi, mà trưa nay Sóc lại hậm hực tỏ thái độ với Su iuu, chiều Sóc còn bắt nạt, lấy trộm giấy thấm nước mũi của Su. Sóc yêu Su lắm nhưng Sóc thấy như vậy sẽ làm Su buồn rấtt nhiềuu.";
+        --line2: "Sóc thấy Sóc đã sai từ hôm qua khi đuổi Su đi, mà trưa nay Sóc lại hậm hực tỏ thái độ với Su iuu, chiều Sóc còn trêu, giật giấy thấm nước mũi của Su rồi vứt đi. Sóc yêu Su lắm nhưng Sóc thấy như vậy sẽ làm Su buồn rấtt nhiềuu.";
         --line3: "Sóc đã nghĩ nhiềuu và Sóc thấy mình rất có lỗi với vợ Su khi làm vậy, Sóc chin nhỗi Su nhiều lắm.";
         --line4: "Sóc nhớ Su nhiều lắmmm";
         --question: "Su có tha lỗi cho Sóc khonggg?";
@@ -353,7 +353,7 @@
         p.textContent = nextLetter;
         $("extra-quotes").appendChild(p);
 
-        // Fly randomly within the visible screen, avoiding #letter
+        // Fly randomly within the visible screen, avoiding #letter when there's room
         if (n >= runAwayAfter) {
           if (noBtn.parentElement !== document.body) {
             const startRect = noBtn.getBoundingClientRect();
@@ -386,21 +386,28 @@
           const btnW = btnRect.width;
           const btnH = btnRect.height;
 
+          const padX = 12;
+          const padTop = 16;
+          const padBottom = 34; // extra room for iPhone home bar
+
           const marginX = vw * 0.15;
           const marginY = vh * 0.15;
 
-          const minX = Math.max(12, marginX);
+          const minX = Math.max(padX, marginX);
           const maxX = Math.max(minX, vw - marginX - btnW);
-          const minY = Math.max(12, marginY);
-          const maxY = Math.max(minY, vh - marginY - btnH);
+          const minY = Math.max(padTop, marginY);
+          const maxY = Math.max(minY, vh - marginY - btnH - padBottom);
 
           const letterRect = $("letter").getBoundingClientRect();
           const gap = 12;
+          const curX = parseFloat(noBtn.style.left) || 0;
+          const curY = parseFloat(noBtn.style.top) || 0;
 
           let randX = minX;
           let randY = minY;
           let placed = false;
 
+          // 1) Try to find a spot that avoids the letter card
           for (let i = 0; i < 60; i++) {
             const x = minX + Math.random() * (maxX - minX);
             const y = minY + Math.random() * (maxY - minY);
@@ -411,7 +418,7 @@
               y < letterRect.bottom + gap &&
               y + btnH > letterRect.top - gap;
 
-            if (!overlapsLetter) {
+            if (!overlapsLetter && Math.hypot(x - curX, y - curY) > 60) {
               randX = x;
               randY = y;
               placed = true;
@@ -419,15 +426,21 @@
             }
           }
 
+          // 2) Fallback for narrow/tall screens (like iPhone): jump anywhere far from current spot
           if (!placed) {
-            randX = minX + Math.random() * (maxX - minX);
-            const topSpace = letterRect.top - gap - btnH;
-            const bottomSpace = vh - (letterRect.bottom + gap) - btnH;
+            const fullMinX = padX;
+            const fullMaxX = Math.max(fullMinX, vw - btnW - padX);
+            const fullMinY = padTop;
+            const fullMaxY = Math.max(fullMinY, vh - btnH - padBottom);
 
-            if (topSpace >= 12 && topSpace >= bottomSpace) {
-              randY = 12;
-            } else {
-              randY = vh - btnH - 12;
+            for (let i = 0; i < 40; i++) {
+              const x = fullMinX + Math.random() * (fullMaxX - fullMinX);
+              const y = fullMinY + Math.random() * (fullMaxY - fullMinY);
+              if (Math.hypot(x - curX, y - curY) > vh * 0.25) {
+                randX = x;
+                randY = y;
+                break;
+              }
             }
           }
 
@@ -449,6 +462,39 @@
       });
 
       $("yes").onclick = () => (location.href = "yes.html");
+
+      // Round favicon from sucute.jpg
+      (function makeRoundedFavicon() {
+        const img = new Image();
+        img.src = "sucute.jpg";
+        img.onload = () => {
+          const size = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+
+          const min = Math.min(img.width, img.height);
+          const sx = (img.width - min) / 2;
+          const sy = (img.height - min) / 2;
+
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.clip();
+
+          ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
+
+          let link = document.querySelector('link[rel="icon"]');
+          if (!link) {
+            link = document.createElement("link");
+            link.rel = "icon";
+            document.head.appendChild(link);
+          }
+          link.type = "image/png";
+          link.href = canvas.toDataURL("image/png");
+        };
+      })();
     </script>
   </body>
 </html>
